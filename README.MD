@@ -6,48 +6,54 @@
 ## Опис системи та правило керування
 Система реалізує повний наскрізний цикл IoT: зчитування відносної вологості в кімнаті, передавання телеметрії через MQTT-брокер **Adafruit IO**, валідацію й збереження даних у **SQLite**, автоматичне прийняття рішення, надсилання зворотної команди на мікроконтролер та отримання підтвердження виконання (**application-level ACK**).
 
-* **Пристрій:** `room-19`
-* **Правило варіанта №19:** якщо відносна вологість `< 35.0%` триває безперервно протягом `10 хв` (`600 с`), бекенд надсилає команду `humidify_on` (увімкнення зволожувача / LED). При поверненні вологості до `>= 35.0%` таймер скидається й надсилається `humidify_off`.
-* **Тайм-аут керування:** якщо агент не повернув `ACK` за `15 с`, команда переходить у статус `unknown` (інтерфейс не відображає хибний стан «увімкнено/вимкнено»).
+- **Пристрій:** `room-19`
+- **Правило варіанта №19:** якщо відносна вологість `< 35.0%` триває безперервно протягом `10 хв` (`600 с`), бекенд надсилає команду `humidify_on` (увімкнення зволожувача / LED). При поверненні вологості до `>= 35.0%` таймер скидається й надсилається `humidify_off`.
+- **Тайм-аут керування:** якщо агент не повернув `ACK` за `15 с`, команда переходить у статус `unknown` (інтерфейс не відображає хибний стан «увімкнено/вимкнено»).
 
 ## Стек та апаратна конфігурація
-* **Мікроконтролер:** ESP32 DevKitC v4 (`sketch.ino`, C++ / Arduino framework)
-* **Цільове залізо (`USE_WOKWI_SIM = 0`):** датчик вологості **BME280** (I2C: GPIO 21/22), Ethernet-контролер **W5500** (SPI: SCK=18, MISO=19, MOSI=23, CS=5), індикаторний **LED** (GPIO 2)
-* **Режим симуляції Wokwi (`USE_WOKWI_SIM = 1`):** віртуальний Wi-Fi шлюз `Wokwi-GUEST` + датчик **DHT22** (повзунок вологості, `source="simulated"`)
-* **Транспорт / Cloud:** MQTT через **Adafruit IO** (`io.adafruit.com:1883`)
-* **Бекенд і БД:** Python 3.11+, `paho-mqtt` 2.x, SQLite 3 (WAL-режим)
-* **API та панель:** вбудований HTTP-сервер (`api.py`) на `http://127.0.0.1:8000`
-* **Перевірено на ОС:** Manjaro Linux (Python 3.11+)
+- **Мікроконтролер:** ESP32-WROOM-32 (`firmware_esp_idf/main/app_main.c`, C / **ESP-IDF v5.3.1**)
+- **Цільове залізо:** датчик вологості **BME280** (I2C: GPIO 21/22), Ethernet-контролер **W5500** (SPI: SCK=18, MISO=19, MOSI=23, CS=5), індикаторний **LED** (GPIO 2)
+- **Середовище емуляції:** **QEMU 9.0.0 (`qemu-system-xtensa`)** із віртуальним Ethernet-контролером **OpenCores Ethernet MAC (`open_eth`)** та виходом у мережу через `libslirp` (повноцінний стек `esp_eth` + `lwIP` + DHCP)
+- **Транспорт / Cloud:** MQTT через **Adafruit IO** (`io.adafruit.com:1883`)
+- **Бекенд і БД:** Python 3.11+, `paho-mqtt` 2.x, SQLite 3 (WAL-режим)
+- **API та панель:** вбудований HTTP-сервер (`api.py`) на `http://127.0.0.1:8000`
+- **Перевірено на ОС:** Manjaro Linux (ESP-IDF v5.3.1, QEMU 9.0.0, Python 3.11+)
 
 ## Структура проєкту
 ```text
 .
-├── sketch.ino            # Прошивка ESP32 (підтримка Wokwi та реального заліза W5500 + BME280)
-├── backend.py            # MQTT-обробник, валідація, правило вологості, SQLite, тайм-аут ACK
-├── api.py                # REST API та HTML-панель моніторингу в реальному часі
+├── firmware_esp_idf/
+│   ├── main/
+│   │   ├── app_main.c        # Прошивка ESP32 (ESP-IDF, open_eth, MQTT, ACK, ручний ввід вологості)
+│   │   └── CMakeLists.txt
+│   ├── CMakeLists.txt
+│   └── sdkconfig             # Конфігурація ESP-IDF (CONFIG_EXAMPLE_USE_OPENETH=y)
+├── backend.py                # MQTT-обробник, валідація, правило вологості, SQLite, тайм-аут ACK
+├── api.py                    # REST API та HTML-панель моніторингу в реальному часі
 ├── tests/
-│   └── test_policy.py    # 10 модульних тестів (T1–T10) на unittest
-├── config.example.env    # Шаблон змінних середовища без секретів
-├── requirements.txt      # Залежності Python
-└── README.md             # Документація та інструкція запуску
+│   └── test_policy.py        # 10 модульних тестів (T1–T10) на unittest
+├── config.example.env        # Шаблон змінних середовища без секретів
+├── requirements.txt          # Залежності Python
+└── README.md                 # Документація та інструкція запуску
+```
 
 ## Контракти повідомлень (MQTT / JSON)
 
-* **Телеметрія** (`<AIO_USER>/feeds/room-telemetry`):
+- **Телеметрія** (`<AIO_USER>/feeds/room-telemetry`):
   ```json
   {
     "schema_version": 1,
-    "event_id": "room-19-42",
+    "event_id": "room-19-eth-123456-1",
     "device_id": "room-19",
-    "observed_at": "2026-12-12T18:50:27Z",
+    "observed_at": "2026-12-13T00:50:27Z",
     "metric": "humidity",
     "value": 31.5,
     "unit": "%",
-    "source": "simulated"
+    "source": "simulated_eth"
   }
   ```
-* **Команда** (`<AIO_USER>/feeds/room-comand`): `command_id`, `device_id`, `action` (`humidify_on` | `humidify_off`), `issued_at`, `expires_at`.
-* **Підтвердження ACK** (`<AIO_USER>/feeds/room-ack`): `command_id`, `device_id`, `status` (`applied` | `duplicate` | `rejected`), `ack_at`.
+- **Команда** (`<AIO_USER>/feeds/room-comand`): `command_id`, `device_id`, `action` (`humidify_on` | `humidify_off`), `issued_at`, `expires_at`.
+- **Підтвердження ACK** (`<AIO_USER>/feeds/room-ack`): `command_id`, `device_id`, `status` (`applied` | `duplicate` | `rejected`), `ack_at`.
 
 ## Запуск із нуля
 
@@ -84,16 +90,22 @@ RULE_DURATION_SEC=15 python -u backend.py
 python api.py
 ```
 
-* Веб-панель: `http://127.0.0.1:8000/`
-* Останній стан і команда: `GET http://127.0.0.1:8000/api/devices/room-19/latest`
-* Історія телеметрії: `GET http://127.0.0.1:8000/api/devices/room-19/events?limit=30`
-* Історія команд: `GET http://127.0.0.1:8000/api/devices/room-19/commands?limit=10`
+- Веб-панель: `http://127.0.0.1:8000/`
+- Останній стан і команда: `GET http://127.0.0.1:8000/api/devices/room-19/latest`
+- Історія телеметрії: `GET http://127.0.0.1:8000/api/devices/room-19/events?limit=30`
+- Історія команд: `GET http://127.0.0.1:8000/api/devices/room-19/commands?limit=10`
 
-### 5. Запуск симуляції ESP32 у Wokwi
-1. Відкрийте `sketch.ino` у Wokwi (плата ESP32, підключений DHT22 та LED на GPIO 2).
-2. У **Library Manager** додайте `PubSubClient` та `DHT sensor library`.
-3. Вкажіть свої `AIO_USER` та `AIO_KEY` локально у скетчі та запустіть симуляцію.
-4. Змінюйте вологість повзунком на DHT22 нижче/вище `35%`, щоб перевірити автоматичні переходи `humidify_on` та `humidify_off`.
+### 5. Запуск емуляції ESP32 у QEMU (віртуальний Ethernet `open_eth`)
+1. Встановіть ESP-IDF v5.3.1, системний пакет `libslirp` та інструмент `qemu-xtensa` (`python tools/idf_tools.py install qemu-xtensa`).
+2. У `firmware_esp_idf/main/app_main.c` локально вкажіть свої `AIO_USER` та `AIO_KEY`.
+3. Зберіть і запустіть прошивку в емуляторі:
+   ```bash
+   source ~/esp/esp-idf/export.sh
+   cd firmware_esp_idf
+   idf.py build
+   idf.py qemu monitor
+   ```
+4. Після отримання IP-адреси (`10.0.2.15`) та підключення до Adafruit IO вводьте значення вологості прямо в консоль QEMU (наприклад, `30` + `Enter`, потім `42` + `Enter`), щоб перевірити автоматичні переходи `humidify_on` / `humidify_off` та підтвердження `ACK`. *(Вихід із монітора QEMU: `Ctrl + ]`.)*
 
 ## Запуск автотестів
 Тести працюють ізольовано (SQLite у пам'яті `:memory:`, мок MQTT-клієнта) і не потребують доступу до інтернету:
@@ -105,8 +117,7 @@ python -m unittest discover -s tests -v
 Покриття: T1 (спрацювання після 600 с), T2 (межа `35.0%`), T3 (відновлення `humidify_off`), T4 (ідемпотентність за `event_id`), T5 (невалідні дані), T6 (чужий `device_id`), T7 (тайм-аут ACK → `unknown`), T8 (захист від повторних команд), T9 (скидання таймера), T10 (оновлення статусу `applied` у БД).
 
 ## Обмеження прототипу
-* **Симуляція інтерфейсу та датчика:** через обмеження безкоштовної версії Wokwi (відсутність мережевого модуля W5500 та датчика BME280) у режимі `USE_WOKWI_SIM=1` використовуються віртуальний Wi-Fi та DHT22 (`source="simulated"`). Повна гілка під Ethernet W5500 + BME280 реалізована в прошивці під `USE_WOKWI_SIM=0`.
-* **QoS 0 на рівні MQTT:** використано через обмеження бібліотеки `PubSubClient` для ESP32; надійність виконання команд компенсована прикладним `ACK`, тайм-аутом `unknown` та дедуплікацією за `event_id` у SQLite.
-* **Пам'ять агента:** останній `command_id` зберігається в RAM ESP32 і очищається після перезапуску (для промислової версії потрібне збереження в NVS).
-* **Безпека:** у навчальному прототипі використано порт `1883` (без TLS); для реальної експлуатації необхідні MQTTS (`8883`), керування секретами та гістерезис порогу (наприклад, увімкнення `< 35%`, вимкнення `>= 40%`).
-
+- **Емуляція Ethernet та датчика:** замість фізичних модулів W5500 (SPI) та BME280 (I2C) для інтерактивного тестування використано емулятор QEMU з віртуальним контролером OpenCores Ethernet MAC (`open_eth`, `source="simulated_eth"`) та ручним заданням вологості через UART-консоль. Стек TCP/IP (`lwIP`), драйвер `esp_eth` та обмін MQTT працюють нативно.
+- **QoS 0 на рівні MQTT:** надійність виконання команд забезпечена прикладним `ACK`, тайм-аутом `unknown` та дедуплікацією за `event_id` у SQLite.
+- **Пам'ять агента:** останній `command_id` зберігається в RAM ESP32 і очищається після перезапуску (для промислової версії потрібне збереження в NVS).
+- **Безпека:** у навчальному прототипі використано порт `1883` (без TLS); для реальної експлуатації необхідні MQTTS (`8883`), керування секретами та гістерезис порогу (наприклад, увімкнення `< 35%`, вимкнення `>= 40%`).

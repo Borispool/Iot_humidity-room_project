@@ -6,3 +6,5 @@ __pycache__/
 *.db-shm
 *.db-wal
 .vscode/
+firmware_esp_idf/build/
+firmware_esp_idf/managed_components/
