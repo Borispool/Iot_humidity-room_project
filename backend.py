@@ -158,7 +158,7 @@ class HumidityRuleEngine:
         )
         self.conn.commit()
 
-        client.publish(TOPIC_COMMAND, json.dumps(payload))
+        client.publish(TOPIC_COMMAND, json.dumps(payload), qos=1)
         self.pending_cmd_id = cmd_id
         self.pending_deadline = time.monotonic() + ACK_TIMEOUT_SEC
         print(f"[CMD ->] Надіслано {action} ({cmd_id})")
@@ -216,7 +216,7 @@ def main():
     def on_connect(client, userdata, flags, reason_code, properties):
         if reason_code == 0:
             print(f"[MQTT] Підключено до {AIO_SERVER}")
-            client.subscribe([(TOPIC_TELEMETRY, 0), (TOPIC_ACK, 0)])
+            client.subscribe([(TOPIC_TELEMETRY, 1), (TOPIC_ACK, 1)])
             print(f"[MQTT] Підписка на {TOPIC_TELEMETRY} та {TOPIC_ACK}")
         else:
             print(f"[MQTT] Помилка підключення: {reason_code}")

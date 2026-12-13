@@ -85,7 +85,7 @@ static void handle_command(const char *data, int data_len) {
                  "{\"command_id\":\"%s\",\"device_id\":\"%s\",\"status\":\"%s\",\"ack_at\":\"%s\"}",
                  cmd_id, DEVICE_ID, status, ack_time);
 
-        esp_mqtt_client_publish(mqtt_client, TOPIC_ACK, ack_payload, 0, 0, 0);
+        esp_mqtt_client_publish(mqtt_client, TOPIC_ACK, ack_payload, 0, 1, 0);
         ESP_LOGI(TAG, "ACK SENT: %s", ack_payload);
     }
     cJSON_Delete(root);
@@ -97,7 +97,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
         case MQTT_EVENT_CONNECTED:
             ESP_LOGI(TAG, "MQTT Connected to Adafruit IO via Ethernet!");
             mqtt_connected = true;
-            esp_mqtt_client_subscribe(mqtt_client, TOPIC_COMMAND, 0);
+            esp_mqtt_client_subscribe(mqtt_client, TOPIC_COMMAND, 1);
             break;
         case MQTT_EVENT_DISCONNECTED:
             ESP_LOGW(TAG, "MQTT Disconnected");
@@ -173,7 +173,7 @@ void app_main(void) {
                      "\"unit\":\"%%\",\"source\":\"simulated_eth\"}",
                      DEVICE_ID, event_counter++, DEVICE_ID, ts, hum);
 
-            esp_mqtt_client_publish(mqtt_client, TOPIC_TELEMETRY, payload, 0, 0, 0);
+            esp_mqtt_client_publish(mqtt_client, TOPIC_TELEMETRY, payload, 0, 1, 0);
             ESP_LOGI(TAG, "PUB [LED=%s]: %.1f%%", led_state ? "ON" : "OFF", hum);
         }
         vTaskDelay(pdMS_TO_TICKS(5000));
